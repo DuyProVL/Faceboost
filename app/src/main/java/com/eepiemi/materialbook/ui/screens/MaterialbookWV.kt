@@ -81,6 +81,7 @@ import com.eepiemi.materialbook.utils.BackgroundAudioWebView
 import com.eepiemi.materialbook.utils.jsBridge.PipBridge
 import com.eepiemi.materialbook.audio.PipHandback
 import com.eepiemi.materialbook.utils.effectiveDesktop
+import com.eepiemi.materialbook.utils.effectiveBrowsingOrientation
 import com.eepiemi.materialbook.utils.fbRedirectSanitizer
 import com.eepiemi.materialbook.utils.messagesDesktopUrl
 import com.eepiemi.materialbook.utils.mobileSiteUrl
@@ -732,7 +733,7 @@ fun MaterialbookWebView(
     val isAutoDesktop = rememberAutoDesktop()
     val isEffectiveDesktop = effectiveDesktop(isDesktop, isAutoDesktop)
     val desktopOrientation by settingsVM.desktopOrientation.collectAsState()
-    val browsingOrientation = if (isEffectiveDesktop) desktopOrientation else "portrait"
+    val browsingOrientation = effectiveBrowsingOrientation(isEffectiveDesktop, isAutoDesktop, desktopOrientation)
 
     // A link into another app (not web, email or phone) waits here for the user's OK.
     var pendingExternalLink by remember { mutableStateOf<String?>(null) }
@@ -1149,9 +1150,11 @@ fun MaterialbookWebView(
                         appOrientation(
                             isFullscreen = false,
                             isMessagesLayerOpen = messagesLayerUrl != null,
-                            browsingOrientation =
-                                if (effectiveDesktop(settingsVM.desktopLayout.value, isAutoDesktop))
-                                    settingsVM.desktopOrientation.value else "portrait"
+                            browsingOrientation = effectiveBrowsingOrientation(
+                             isEffectiveDesktop = effectiveDesktop(settingsVM.desktopLayout.value, isAutoDesktop),
+                             isAutoDesktop = isAutoDesktop,
+                             desktopOrientation = settingsVM.desktopOrientation.value,
+                         )
                         )
                 }
                 Log.d("AstryxbookPiP", "HTML5 fullscreen: hidden")
