@@ -68,6 +68,7 @@ import com.eepiemi.materialbook.ui.screens.MaterialbookWebView
 import com.eepiemi.materialbook.utils.CacheCleaner
 import com.eepiemi.materialbook.utils.appOrientation
 import com.eepiemi.materialbook.utils.effectiveDesktop
+import com.eepiemi.materialbook.utils.effectiveBrowsingOrientation
 import com.eepiemi.materialbook.utils.isAutoDesktopScreen
 import com.eepiemi.materialbook.ui.theme.MaterialbookTheme
 import com.eepiemi.materialbook.ui.viewmodel.SettingsViewModel
