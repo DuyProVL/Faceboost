@@ -307,14 +307,15 @@ class MainActivity : FragmentActivity() {
 
         // Phones browse in portrait; only HTML5 fullscreen video rotates (see
         // appOrientation and the fullscreen host in MaterialbookWebView).
-        requestedOrientation = appOrientation(
-            isFullscreen = false,
-            browsingOrientation = if (effectiveDesktop(
-                    settingsVM.desktopLayout.value,
-                    isAutoDesktopScreen(resources.configuration.smallestScreenWidthDp)
-                )
-            ) settingsVM.desktopOrientation.value else "portrait",
-        )
+        val isAutoDesktop = isAutoDesktopScreen(resources.configuration.smallestScreenWidthDp)
+     requestedOrientation = appOrientation(
+         isFullscreen = false,
+         browsingOrientation = effectiveBrowsingOrientation(
+             isEffectiveDesktop = effectiveDesktop(settingsVM.desktopLayout.value, isAutoDesktop),
+             isAutoDesktop = isAutoDesktop,
+             desktopOrientation = settingsVM.desktopOrientation.value,
+         ),
+     )
 
         // Unconditional on purpose (not gated behind BuildConfig.DEBUG): keeps
         // chrome://inspect available on release-type builds for field
