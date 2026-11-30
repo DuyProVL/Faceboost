@@ -214,10 +214,10 @@ class SettingsViewModel(
         started = SharingStarted.WhileSubscribed()
     )
     val messagesDesktop = dataStore.messagesDesktop.stateIn(
-        scope = viewModelScope,
-        initialValue = initialPrefs[MESSAGES_DESKTOP] ?: true,
-        started = SharingStarted.WhileSubscribed()
-    )
+      scope = viewModelScope,
+      initialValue = initialPrefs[MESSAGES_DESKTOP] ?: false,
+      started = SharingStarted.WhileSubscribed()
+  )
     val hideGroups = dataStore.hideGroups.stateIn(
         scope = viewModelScope,
         initialValue = initialPrefs[HIDE_GROUPS] ?: false,
