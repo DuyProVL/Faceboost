@@ -19,18 +19,18 @@ fun appOrientation(
     else -> ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
 }
 
-// Trên tablet: mặc định mở bản Mobile (iPad Mode) để vuốt mượt, vẫn có thể bật Desktop trong Settings.
+// Trên tablet (Xiaomi Pad 5): mặc định chạy bản Desktop để áp giao diện iPad 2 cột mượt mà.
 fun effectiveDesktop(userDesktopSetting: Boolean?, isAutoDesktop: Boolean): Boolean =
-    userDesktopSetting ?: false
+    userDesktopSetting ?: isAutoDesktop
 
-// Trên tablet (Xiaomi Pad 5): cho phép tự do xoay ngang/dọc ngay cả ở bản Mobile.
+// Trên tablet: luôn cho phép tự do xoay ngang/dọc theo cảm biến máy.
 fun effectiveBrowsingOrientation(
     isEffectiveDesktop: Boolean,
     isAutoDesktop: Boolean,
     desktopOrientation: String,
 ): String = when {
-    isEffectiveDesktop -> desktopOrientation
     isAutoDesktop -> "auto"
+    isEffectiveDesktop -> desktopOrientation
     else -> "portrait"
 }
 
