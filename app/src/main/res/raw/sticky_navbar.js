@@ -1,7 +1,7 @@
 (function() {
 
     // =========================================================================
-    // DESKTOP WEB -> IPAD TABLET UI MODE (Xiaomi Pad 5 & Android Tablets)
+    // DESKTOP WEB -> IPAD TABLET UI MODE v2 (SPA Instant + Live Search + All Tabs)
     // =========================================================================
     if (window.isDesktopMode()) {
         if (window.__mbDesktopIpadInit) return;
@@ -9,17 +9,27 @@
         window.__mbIpadMode = true;
 
         const isVi = () => (document.documentElement.lang || navigator.language || '').toLowerCase().startsWith('vi');
-        const isHomePath = () => {
-            const p = window.location.pathname || '/';
-            return p === '/' || p === '/home.php';
-        };
-        const isMediaOverlayPath = () => {
-            const p = window.location.pathname || '';
-            return p.startsWith('/photo') ||
-                p.startsWith('/stories') ||
-                p.startsWith('/reel') ||
-                p.startsWith('/watch/live');
-        };
+        const getPath = () => (window.location.pathname || '/').toLowerCase();
+
+        const isHomePath = (p = getPath()) => p === '/' || p === '/home.php';
+        const isReelsPath = (p = getPath()) => p.startsWith('/reel') || p.startsWith('/reels');
+        const isSubTabWithSidebar = (p = getPath()) =>
+            p.startsWith('/friends') ||
+            p.startsWith('/marketplace') ||
+            p.startsWith('/groups') ||
+            p.startsWith('/watch') ||
+            p.startsWith('/videos') ||
+            p.startsWith('/search') ||
+            p.startsWith('/saved') ||
+            p.startsWith('/bookmarks') ||
+            p.startsWith('/events') ||
+            p.startsWith('/gaming');
+
+        // CHỈ ẩn thanh iPad khi xem Ảnh, Stories, Live hoặc Video toàn màn hình (KHÔNG ẩn ở tab Reels)
+        const isTrueMediaPath = (p = getPath()) =>
+            p.startsWith('/photo') ||
+            p.startsWith('/stories') ||
+            p.startsWith('/watch/live');
 
         const STYLE_ID = 'mb-ipad-desktop-style';
         const ensureStyle = () => {
@@ -29,132 +39,172 @@
             style.textContent = `
                 :root {
                     --mb-bg: #F0F2F5;
-                    --mb-bar: #FFFFFF;
-                    --mb-border: rgba(0, 0, 0, 0.10);
+                    --mb-bar: rgba(255, 255, 255, 0.90);
+                    --mb-bar-solid: #FFFFFF;
+                    --mb-surface: #FFFFFF;
+                    --mb-border: rgba(0, 0, 0, 0.09);
                     --mb-pill: #E4E6EB;
                     --mb-text: #050505;
                     --mb-muted: #65676B;
                     --mb-accent: #1877F2;
-                    --mb-hover: rgba(0, 0, 0, 0.06);
+                    --mb-topbar-h: 56px;
+                    --mb-bottombar-h: 58px;
                 }
                 html.mb-ipad-dark {
                     --mb-bg: #18191A;
-                    --mb-bar: #242526;
-                    --mb-border: rgba(255, 255, 255, 0.12);
+                    --mb-bar: rgba(36, 37, 38, 0.90);
+                    --mb-bar-solid: #242526;
+                    --mb-surface: #242526;
+                    --mb-border: rgba(255, 255, 255, 0.11);
                     --mb-pill: #3A3B3C;
                     --mb-text: #E4E6EB;
                     --mb-muted: #B0B3B8;
                     --mb-accent: #4599FF;
-                    --mb-hover: rgba(255, 255, 255, 0.08);
                 }
                 html.mb-ipad-amoled {
                     --mb-bg: #000000;
-                    --mb-bar: #0A0A0A;
+                    --mb-bar: rgba(10, 10, 10, 0.92);
+                    --mb-bar-solid: #0A0A0A;
+                    --mb-surface: #121212;
                     --mb-border: rgba(255, 255, 255, 0.14);
-                    --mb-pill: #1C1C1E;
+                    --mb-pill: #1E1E20;
                 }
 
-                /* Giữ thanh banner gốc cố định nhưng ẩn nội dung bên trong để nhường chỗ cho Top Bar iPad */
-                html.mb-ipad-desktop:not(.mb-ipad-media) div[role="banner"],
-                html.mb-ipad-desktop:not(.mb-ipad-media) div[role="banner"] .xixxii4 {
-                    position: fixed !important;
-                }
+                /* ===== 1. THANH TOP BAR GỐC ĐƯỢC BIẾN HÓA THÀNH TOP BAR IPAD ===== */
                 html.mb-ipad-desktop:not(.mb-ipad-media) div[role="banner"] {
+                    position: fixed !important;
                     top: 0 !important;
                     left: 0 !important;
                     right: 0 !important;
-                    height: 56px !important;
-                    z-index: 90 !important;
+                    height: var(--mb-topbar-h) !important;
+                    background-color: var(--mb-bar) !important;
+                    -webkit-backdrop-filter: saturate(180%) blur(18px) !important;
+                    backdrop-filter: saturate(180%) blur(18px) !important;
+                    border-bottom: 1px solid var(--mb-border) !important;
+                    z-index: 9990 !important;
+                    overflow: visible !important;
+                }
+                html.mb-ipad-desktop:not(.mb-ipad-media) div[role="banner"] .xixxii4 {
+                    position: fixed !important;
+                }
+                /* Ẩn nền cũ của thanh banner con để dùng nền kính mờ thống nhất */
+                html.mb-ipad-desktop:not(.mb-ipad-media) div[role="banner"] > div {
+                    background-color: transparent !important;
+                    box-shadow: none !important;
+                }
+
+                /* Ẩn dãy tab cũ ở giữa thanh trên nhưng vẫn giữ trong DOM để click SPA tức thì */
+                html.mb-ipad-desktop .mb-ipad-hidden-nav {
+                    position: fixed !important;
+                    top: -200px !important;
+                    left: 0 !important;
                     opacity: 0 !important;
                     pointer-events: none !important;
+                    height: 1px !important;
+                    overflow: hidden !important;
                 }
-                /* Ẩn nút cài đặt cũ của scripts.js vì đã tích hợp gọn trong Top Bar iPad */
+
+                /* Ẩn cụm nút phải gốc nhưng giữ tọa độ góc phải để Popover Thông báo & Menu bung đúng vị trí */
+                html.mb-ipad-desktop .mb-ipad-hidden-actions {
+                    position: fixed !important;
+                    top: 8px !important;
+                    right: 16px !important;
+                    opacity: 0 !important;
+                    pointer-events: none !important;
+                    z-index: 1 !important;
+                }
                 html.mb-ipad-desktop #custom-settings-btn {
                     display: none !important;
                 }
 
-                /* Chừa khoảng trống phía dưới để cuộn bài viết cuối không bị Bottom Bar che */
-                html.mb-ipad-desktop:not(.mb-ipad-media) body {
-                    padding-bottom: 66px !important;
-                }
-
-                /* Trang chủ: ẩn cột menu trái của Desktop để thành bố cục 2 cột căn giữa như iPad */
-                html.mb-ipad-desktop.mb-ipad-home .mb-ipad-left-rail {
-                    display: none !important;
-                }
-                html.mb-ipad-desktop.mb-ipad-home .mb-ipad-home-row {
-                    max-width: 1080px !important;
-                    margin-left: auto !important;
-                    margin-right: auto !important;
-                    justify-content: center !important;
-                }
-
-                /* --- TOP BAR IPAD --- */
-                #mb-ipad-topbar {
+                /* ===== 2. LOGO FACEBOOK IPAD BÊN TRÁI ===== */
+                #mb-ipad-logo {
                     position: fixed !important;
                     top: 0 !important;
-                    left: 0 !important;
-                    right: 0 !important;
-                    height: 56px !important;
-                    background-color: var(--mb-bar) !important;
-                    border-bottom: 1px solid var(--mb-border) !important;
-                    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
-                    z-index: 9998 !important;
+                    left: 16px !important;
+                    height: var(--mb-topbar-h) !important;
                     display: flex !important;
                     align-items: center !important;
-                    justify-content: space-between !important;
-                    padding: 0 16px !important;
-                    box-sizing: border-box !important;
-                    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important;
-                }
-                #mb-ipad-logo {
                     background: transparent !important;
                     border: none !important;
-                    padding: 4px 6px !important;
+                    padding: 0 4px !important;
                     margin: 0 !important;
+                    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important;
                     font-size: 27px !important;
                     font-weight: 800 !important;
                     letter-spacing: -1.1px !important;
                     color: var(--mb-accent) !important;
                     cursor: pointer !important;
-                    line-height: 1 !important;
+                    z-index: 10002 !important;
                     user-select: none !important;
                     -webkit-tap-highlight-color: transparent !important;
+                    transition: opacity 0.12s ease !important;
                 }
+                #mb-ipad-logo:active {
+                    opacity: 0.65 !important;
+                }
+
+                /* ===== 3. THANH TÌM KIẾM THẬT CỦA FACEBOOK ĐẶT GÓC PHẢI (CÓ GỢI Ý TRỰC TIẾP) ===== */
+                html.mb-ipad-desktop:not(.mb-ipad-media) .mb-ipad-search-zone {
+                    position: fixed !important;
+                    top: 0 !important;
+                    left: auto !important;
+                    right: 106px !important;
+                    width: 248px !important;
+                    max-width: 40vw !important;
+                    min-height: var(--mb-topbar-h) !important;
+                    height: auto !important;
+                    z-index: 10005 !important;
+                    background: transparent !important;
+                    overflow: visible !important;
+                    transition: width 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) !important;
+                }
+                @media (max-width: 860px) {
+                    html.mb-ipad-desktop:not(.mb-ipad-media) .mb-ipad-search-zone {
+                        width: 190px !important;
+                    }
+                }
+                html.mb-ipad-desktop:not(.mb-ipad-media) .mb-ipad-search-zone:focus-within {
+                    width: 340px !important;
+                    max-width: calc(100vw - 122px) !important;
+                    z-index: 10020 !important;
+                }
+                /* Ẩn logo chữ f tròn gốc trong khối search để không trùng với chữ facebook góc trái */
+                html.mb-ipad-desktop .mb-ipad-search-zone a[aria-label="Facebook"],
+                html.mb-ipad-desktop .mb-ipad-search-zone a[href="/"] > svg,
+                html.mb-ipad-desktop .mb-ipad-search-zone a[href="https://www.facebook.com/"] > svg {
+                    display: none !important;
+                }
+                /* Bo tròn gọn ô input tìm kiếm thật */
+                html.mb-ipad-desktop .mb-ipad-search-zone label {
+                    min-width: 100% !important;
+                    border-radius: 999px !important;
+                }
+                /* Khung gợi ý tìm kiếm bung gọn ngay dưới ô search góc phải */
+                html.mb-ipad-desktop .mb-ipad-search-popover {
+                    position: fixed !important;
+                    top: 4px !important;
+                    left: auto !important;
+                    right: 106px !important;
+                    width: 340px !important;
+                    max-width: calc(100vw - 122px) !important;
+                    max-height: calc(100dvh - 80px) !important;
+                    border-radius: 16px !important;
+                    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.24) !important;
+                    z-index: 10025 !important;
+                    overflow-y: auto !important;
+                }
+
+                /* ===== 4. NÚT MESSENGER + CÀI ĐẶT GÓC PHẢI ===== */
                 #mb-ipad-top-right {
+                    position: fixed !important;
+                    top: 0 !important;
+                    right: 14px !important;
+                    height: var(--mb-topbar-h) !important;
                     display: flex !important;
                     align-items: center !important;
                     gap: 10px !important;
-                }
-                #mb-ipad-search-form {
-                    display: flex !important;
-                    align-items: center !important;
-                    gap: 8px !important;
-                    height: 36px !important;
-                    width: 240px !important;
-                    max-width: 38vw !important;
-                    padding: 0 14px !important;
-                    border-radius: 999px !important;
-                    background-color: var(--mb-pill) !important;
-                    box-sizing: border-box !important;
-                }
-                #mb-ipad-search-form svg {
-                    flex-shrink: 0 !important;
-                    color: var(--mb-muted) !important;
-                }
-                #mb-ipad-search-input {
-                    width: 100% !important;
-                    height: 100% !important;
-                    border: none !important;
-                    outline: none !important;
-                    background: transparent !important;
-                    color: var(--mb-text) !important;
-                    font-size: 14px !important;
-                    padding: 0 !important;
-                    margin: 0 !important;
-                }
-                #mb-ipad-search-input::placeholder {
-                    color: var(--mb-muted) !important;
+                    z-index: 10002 !important;
                 }
                 .mb-ipad-icon-btn {
                     width: 36px !important;
@@ -169,22 +219,26 @@
                     padding: 0 !important;
                     cursor: pointer !important;
                     flex-shrink: 0 !important;
+                    -webkit-tap-highlight-color: transparent !important;
+                    transition: transform 0.12s ease, opacity 0.12s ease !important;
                 }
                 .mb-ipad-icon-btn:active {
-                    opacity: 0.75 !important;
+                    transform: scale(0.90) !important;
+                    opacity: 0.78 !important;
                 }
 
-                /* --- BOTTOM BAR IPAD (6 NÚT CĂN GIỮA) --- */
+                /* ===== 5. THANH BOTTOM BAR IPAD (6 NÚT CĂN GIỮA CẠNH DƯỚI) ===== */
                 #mb-ipad-bottombar {
                     position: fixed !important;
                     bottom: 0 !important;
                     left: 0 !important;
                     right: 0 !important;
-                    height: 58px !important;
+                    height: var(--mb-bottombar-h) !important;
                     background-color: var(--mb-bar) !important;
+                    -webkit-backdrop-filter: saturate(180%) blur(18px) !important;
+                    backdrop-filter: saturate(180%) blur(18px) !important;
                     border-top: 1px solid var(--mb-border) !important;
-                    box-shadow: 0 -1px 4px rgba(0, 0, 0, 0.05) !important;
-                    z-index: 9998 !important;
+                    z-index: 9995 !important;
                     display: flex !important;
                     align-items: center !important;
                     justify-content: center !important;
@@ -216,6 +270,10 @@
                     padding: 4px 2px !important;
                     box-sizing: border-box !important;
                     -webkit-tap-highlight-color: transparent !important;
+                    transition: color 0.15s ease, transform 0.12s ease !important;
+                }
+                .mb-ipad-tab:active {
+                    transform: scale(0.92) !important;
                 }
                 .mb-ipad-tab.active {
                     color: var(--mb-accent) !important;
@@ -224,8 +282,8 @@
                     content: '' !important;
                     position: absolute !important;
                     top: 0 !important;
-                    left: 22% !important;
-                    right: 22% !important;
+                    left: 24% !important;
+                    right: 24% !important;
                     height: 3px !important;
                     border-radius: 0 0 3px 3px !important;
                     background-color: var(--mb-accent) !important;
@@ -271,8 +329,107 @@
                     display: inline-block !important;
                 }
 
-                /* Tự ẩn thanh điều hướng khi xem ảnh/Reels/Stories toàn màn hình hoặc mở bàn phím */
-                html.mb-ipad-media #mb-ipad-topbar,
+                /* ===== 6. FREESTYLE GIAO DIỆN IPAD CHO TỪNG TAB ===== */
+
+                /* Chừa khoảng đệm đáy để nội dung cuối không bị Bottom Bar che */
+                html.mb-ipad-desktop:not(.mb-ipad-media):not(.mb-ipad-reels) body {
+                    padding-bottom: 68px !important;
+                }
+
+                /* --- TRANG CHỦ: 2 cột căn giữa (Ngang) / 1 cột gọn (Dọc) --- */
+                html.mb-ipad-desktop.mb-ipad-home .mb-ipad-home-left-rail {
+                    display: none !important;
+                }
+                html.mb-ipad-desktop.mb-ipad-home .mb-ipad-home-row {
+                    max-width: 1100px !important;
+                    margin-left: auto !important;
+                    margin-right: auto !important;
+                    justify-content: center !important;
+                    padding-left: 12px !important;
+                    padding-right: 12px !important;
+                    box-sizing: border-box !important;
+                }
+                @media (max-width: 900px) {
+                    html.mb-ipad-desktop.mb-ipad-home div[role="complementary"] {
+                        display: none !important;
+                    }
+                    html.mb-ipad-desktop.mb-ipad-home div[role="main"] {
+                        max-width: 680px !important;
+                        margin-left: auto !important;
+                        margin-right: auto !important;
+                    }
+                }
+
+                /* --- REELS: Giữ nguyên Top/Bottom Bar iPad, chỉnh khung video nằm lọt giữa 2 thanh --- */
+                html.mb-ipad-desktop.mb-ipad-reels .mb-ipad-sub-sidebar {
+                    width: 224px !important;
+                    min-width: 224px !important;
+                    max-width: 224px !important;
+                    border-right: 1px solid var(--mb-border) !important;
+                    padding-bottom: 72px !important;
+                    box-sizing: border-box !important;
+                }
+                @media (max-width: 860px) {
+                    html.mb-ipad-desktop.mb-ipad-reels .mb-ipad-sub-sidebar {
+                        display: none !important;
+                    }
+                }
+                html.mb-ipad-desktop.mb-ipad-reels div[role="main"] {
+                    height: calc(100dvh - var(--mb-topbar-h) - var(--mb-bottombar-h)) !important;
+                    max-height: calc(100dvh - var(--mb-topbar-h) - var(--mb-bottombar-h)) !important;
+                    overflow: hidden !important;
+                    box-sizing: border-box !important;
+                }
+                html.mb-ipad-desktop.mb-ipad-reels div[role="main"] video {
+                    border-radius: 14px !important;
+                }
+
+                /* --- BẠN BÈ / MARKETPLACE / NHÓM / WATCH / TÌM KIẾM: iPadOS Split-View --- */
+                html.mb-ipad-desktop.mb-ipad-subtab .mb-ipad-sub-sidebar {
+                    width: 268px !important;
+                    min-width: 268px !important;
+                    max-width: 268px !important;
+                    border-right: 1px solid var(--mb-border) !important;
+                    padding-bottom: 74px !important;
+                    box-sizing: border-box !important;
+                }
+                @media (max-width: 860px) {
+                    html.mb-ipad-desktop.mb-ipad-subtab .mb-ipad-sub-sidebar {
+                        width: 215px !important;
+                        min-width: 215px !important;
+                        max-width: 215px !important;
+                    }
+                }
+                html.mb-ipad-desktop.mb-ipad-subtab div[role="main"] {
+                    padding-bottom: 74px !important;
+                    box-sizing: border-box !important;
+                }
+
+                /* --- POPOVER THÔNG BÁO & MENU: Dạng thẻ nổi bo góc kiểu iPadOS --- */
+                html.mb-ipad-desktop .mb-ipad-popover-dialog {
+                    border-radius: 18px !important;
+                    max-height: calc(100dvh - 130px) !important;
+                    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.24) !important;
+                    border: 1px solid var(--mb-border) !important;
+                    overflow: hidden !important;
+                }
+
+                /* Ẩn mượt menu trong tích tắc khi chạy Silent SPA Relay cho tab Bạn bè */
+                html.mb-ipad-silent-menu div[role="dialog"] {
+                    opacity: 0 !important;
+                    pointer-events: none !important;
+                }
+
+                /* Ẩn nút bong bóng "Tin nhắn mới" ở góc dưới phải web Desktop để không đè Bottom Bar */
+                html.mb-ipad-desktop div[aria-label="Tin nhắn mới"],
+                html.mb-ipad-desktop div[aria-label="New message"],
+                html.mb-ipad-desktop div[aria-label="Chat"] {
+                    display: none !important;
+                }
+
+                /* Ẩn Top Bar & Bottom Bar khi xem ảnh/Stories/Video Fullscreen */
+                html.mb-ipad-media #mb-ipad-logo,
+                html.mb-ipad-media #mb-ipad-top-right,
                 html.mb-ipad-media #mb-ipad-bottombar {
                     display: none !important;
                 }
@@ -288,7 +445,7 @@
                 key: 'home',
                 url: 'https://www.facebook.com/',
                 matchPath: (p) => p === '/' || p === '/home.php',
-                bannerHref: (h) => h === '/' || h === 'https://www.facebook.com/' || h === 'https://www.facebook.com/?sk=h_chr',
+                hrefMatch: (h) => h === '/' || h === 'https://www.facebook.com/' || /^https:\/\/www\.facebook\.com\/\?sk=/.test(h),
                 labelVi: 'Trang chủ',
                 labelEn: 'Home',
                 svg: '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>'
@@ -297,25 +454,25 @@
                 key: 'friends',
                 url: 'https://www.facebook.com/friends',
                 matchPath: (p) => p.startsWith('/friends'),
-                bannerHref: (h) => h.includes('/friends'),
+                hrefMatch: (h) => /\/friends(\/|\?|$)/.test(h),
                 labelVi: 'Bạn bè',
                 labelEn: 'Friends',
                 svg: '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>'
             },
             {
                 key: 'watch',
-                url: 'https://www.facebook.com/watch',
-                matchPath: (p) => p.startsWith('/watch') || p.startsWith('/videos'),
-                bannerHref: (h) => h.includes('/watch') || h.includes('/videos'),
-                labelVi: 'Watch',
-                labelEn: 'Watch',
+                url: 'https://www.facebook.com/reel/',
+                matchPath: (p) => p.startsWith('/watch') || p.startsWith('/videos') || p.startsWith('/reel'),
+                hrefMatch: (h) => /\/(watch|reel|reels|videos)(\/|\?|$)/.test(h),
+                labelVi: 'Reels',
+                labelEn: 'Reels',
                 svg: '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M21 3H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h5v2h8v-2h5c1.1 0 1.99-.9 1.99-2L23 5c0-1.1-.9-2-2-2zm0 14H3V5h18v12zm-11-2 6-4-6-4v8z"/></svg>'
             },
             {
                 key: 'marketplace',
                 url: 'https://www.facebook.com/marketplace',
                 matchPath: (p) => p.startsWith('/marketplace'),
-                bannerHref: (h) => h.includes('/marketplace'),
+                hrefMatch: (h) => /\/marketplace(\/|\?|$)/.test(h),
                 labelVi: 'Marketplace',
                 labelEn: 'Marketplace',
                 svg: '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M20 4H4v2h16V4zm1 10v-2l-1-5H4l-1 5v2h1v6h10v-6h4v6h2v-6h1zm-9 4H6v-4h6v4z"/></svg>'
@@ -324,7 +481,7 @@
                 key: 'notifications',
                 url: 'https://www.facebook.com/notifications',
                 matchPath: (p) => p.startsWith('/notifications'),
-                bannerHref: () => false,
+                hrefMatch: () => false,
                 labelVi: 'Thông báo',
                 labelEn: 'Notifications',
                 svg: '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>'
@@ -333,79 +490,174 @@
                 key: 'menu',
                 url: 'https://www.facebook.com/bookmarks',
                 matchPath: (p) => p.startsWith('/bookmarks') || p.startsWith('/groups') || p.startsWith('/saved'),
-                bannerHref: () => false,
+                hrefMatch: () => false,
                 labelVi: 'Menu',
                 labelEn: 'Menu',
                 svg: '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg>'
             }
         ];
 
-        const navigateTab = (tab) => {
-            if (tab.key === 'home' && isHomePath() && window.scrollY > 10) {
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-                return;
+        // Tìm nút Thông báo / Menu thật bên trong banner gốc của Facebook
+        const findBannerActionBtn = (regex) => {
+            const banner = document.querySelector('div[role="banner"]');
+            if (!banner) return null;
+            const btns = banner.querySelectorAll('[role="button"], a[aria-label]');
+            for (const el of btns) {
+                const lbl = (el.getAttribute('aria-label') || '').trim();
+                if (regex.test(lbl)) return el;
             }
+            return null;
+        };
+
+        const findNotificationBtn = () => findBannerActionBtn(/^(notifications|thông báo)\b/i);
+        const findMenuBtn = () => findBannerActionBtn(/^(menu|facebook menu)$/i);
+
+        // Tìm link React SPA gốc để chuyển tab tức thì (0ms reload)
+        const findSpaLink = (tab) => {
             const banner = document.querySelector('div[role="banner"]');
             if (banner) {
-                const links = Array.from(banner.querySelectorAll('a[href]'));
-                const found = links.find((a) => {
-                    const href = a.getAttribute('href') || '';
-                    return tab.bannerHref(href);
-                });
-                if (found) {
-                    found.click();
+                const links = banner.querySelectorAll('a[href]');
+                for (const a of links) {
+                    if (tab.key === 'home' && a.getAttribute('aria-label') === 'Facebook') continue;
+                    if (tab.hrefMatch(a.getAttribute('href') || '')) return a;
+                }
+                if (tab.key === 'home') {
+                    const logoLink = banner.querySelector('a[aria-label="Facebook"], a[href="/"]');
+                    if (logoLink) return logoLink;
+                }
+            }
+            const navLinks = document.querySelectorAll('div[role="navigation"] a[href]');
+            for (const a of navLinks) {
+                if (tab.hrefMatch(a.getAttribute('href') || '')) return a;
+            }
+            return null;
+        };
+
+        // Nếu link SPA (như Bạn bè) không có trên thanh tab hiện tại -> mượn link từ Menu gốc trong ~50ms để chuyển trang SPA không reload
+        let relayTimer = null;
+        const silentMenuRelay = (tab) => {
+            const menuBtn = findMenuBtn();
+            if (!menuBtn) {
+                window.location.href = tab.url;
+                return;
+            }
+            clearTimeout(relayTimer);
+            document.documentElement.classList.add('mb-ipad-silent-menu');
+            const alreadyOpen = menuBtn.getAttribute('aria-expanded') === 'true';
+            if (!alreadyOpen) menuBtn.click();
+
+            const started = Date.now();
+            const tryClick = () => {
+                const dialogs = document.querySelectorAll('div[role="dialog"]');
+                for (const d of dialogs) {
+                    const links = d.querySelectorAll('a[href]');
+                    for (const a of links) {
+                        if (tab.hrefMatch(a.getAttribute('href') || '')) {
+                            a.click();
+                            setTimeout(() => {
+                                document.documentElement.classList.remove('mb-ipad-silent-menu');
+                                scheduleLayoutSync();
+                            }, 80);
+                            return;
+                        }
+                    }
+                }
+                if (Date.now() - started < 380) {
+                    relayTimer = setTimeout(tryClick, 35);
+                } else {
+                    if (!alreadyOpen && menuBtn.getAttribute('aria-expanded') === 'true') menuBtn.click();
+                    document.documentElement.classList.remove('mb-ipad-silent-menu');
+                    window.location.href = tab.url;
+                }
+            };
+            relayTimer = setTimeout(tryClick, 35);
+        };
+
+        const setOptimisticActive = (key) => {
+            document.querySelectorAll('#mb-ipad-bottombar .mb-ipad-tab').forEach((btn) => {
+                btn.classList.toggle('active', btn.dataset.tab === key);
+            });
+        };
+
+        const navigateTab = (tab) => {
+            // 1. Thông báo & Menu: Mở thẳng popover gốc (0ms delay, không reload trang!)
+            if (tab.key === 'notifications') {
+                const btn = findNotificationBtn();
+                if (btn) {
+                    btn.click();
+                    setTimeout(syncPopoversAndActive, 60);
                     return;
                 }
             }
-            window.location.href = tab.url;
+            if (tab.key === 'menu') {
+                const btn = findMenuBtn();
+                if (btn) {
+                    btn.click();
+                    setTimeout(syncPopoversAndActive, 60);
+                    return;
+                }
+            }
+
+            // 2. Trang chủ: đang ở Trang chủ mà cuộn xuống thì trượt mượt lên đầu
+            if (tab.key === 'home' && isHomePath() && window.scrollY > 15) {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                setOptimisticActive('home');
+                return;
+            }
+
+            // Đóng popover Thông báo/Menu nếu đang mở trước khi sang tab khác
+            [findNotificationBtn(), findMenuBtn()].forEach((b) => {
+                if (b && b.getAttribute('aria-expanded') === 'true') b.click();
+            });
+
+            setOptimisticActive(tab.key);
+
+            // 3. Tìm link SPA gốc -> bấm ngay (0ms reload!)
+            const spaLink = findSpaLink(tab);
+            if (spaLink) {
+                spaLink.click();
+                setTimeout(scheduleLayoutSync, 120);
+                return;
+            }
+
+            // 4. Không có sẵn link trên trang hiện tại -> mượn link SPA qua Menu ngầm
+            silentMenuRelay(tab);
         };
 
-        const ensureBars = () => {
+        const ensureChrome = () => {
             if (!document.body) return;
             const vi = isVi();
 
-            if (!document.getElementById('mb-ipad-topbar')) {
-                const topbar = document.createElement('div');
-                topbar.id = 'mb-ipad-topbar';
-                topbar.innerHTML = `
-                    <button id="mb-ipad-logo" type="button" aria-label="Facebook">facebook</button>
-                    <div id="mb-ipad-top-right">
-                        <form id="mb-ipad-search-form" role="search">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                                <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
-                            </svg>
-                            <input id="mb-ipad-search-input" type="search" autocomplete="off" placeholder="${vi ? 'Tìm kiếm trên Facebook' : 'Search Facebook'}" />
-                        </form>
-                        <button id="mb-ipad-messenger-btn" class="mb-ipad-icon-btn" type="button" aria-label="Messenger">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                                <path d="M12 2C6.48 2 2 6.14 2 11.26c0 2.91 1.45 5.51 3.72 7.21V22l3.4-1.87c.91.25 1.87.39 2.88.39 5.52 0 10-4.14 10-9.26S17.52 2 12 2zm1.06 12.46-2.55-2.72-4.97 2.72 5.47-5.8 2.61 2.72 4.91-2.72-5.47 5.8z"/>
-                            </svg>
-                        </button>
-                        <button id="mb-ipad-settings-btn" class="mb-ipad-icon-btn" type="button" aria-label="Settings">
-                            <svg width="20" height="20" viewBox="0 -960 960 960" fill="currentColor">
-                                <path d="m370-80-16-128q-13-5-24.5-12T307-235l-119 50L78-375l103-78q-1-7-1-13.5v-27q0-6.5 1-13.5L78-585l110-190 119 50q11-8 23-15t24-12l16-128h220l16 128q13 5 24.5 12t22.5 15l119-50 110 190-103 78q1 7 1 13.5v27q0 6.5-2 13.5l103 78-110 190-118-50q-11 8-23 15t-24 12L590-80H370Zm112-260q58 0 99-41t41-99q0-58-41-99t-99-41q-59 0-99.5 41T342-480q0 58 40.5 99t99.5 41Z"/>
-                            </svg>
-                        </button>
-                    </div>
-                `;
-                document.body.appendChild(topbar);
+            if (!document.getElementById('mb-ipad-logo')) {
+                const logo = document.createElement('button');
+                logo.id = 'mb-ipad-logo';
+                logo.type = 'button';
+                logo.setAttribute('aria-label', 'Facebook');
+                logo.textContent = 'facebook';
+                logo.addEventListener('click', () => navigateTab(TABS[0]));
+                document.body.appendChild(logo);
+            }
 
-                topbar.querySelector('#mb-ipad-logo').addEventListener('click', () => navigateTab(TABS[0]));
-                topbar.querySelector('#mb-ipad-search-form').addEventListener('submit', (e) => {
-                    e.preventDefault();
-                    const input = topbar.querySelector('#mb-ipad-search-input');
-                    const q = (input.value || '').trim();
-                    input.blur();
-                    if (q) {
-                        window.location.href = 'https://www.facebook.com/search/top/?q=' + encodeURIComponent(q);
-                    } else {
-                        window.location.href = 'https://www.facebook.com/search/top/';
-                    }
-                });
-                topbar.querySelector('#mb-ipad-messenger-btn').addEventListener('click', () => {
+            if (!document.getElementById('mb-ipad-top-right')) {
+                const right = document.createElement('div');
+                right.id = 'mb-ipad-top-right';
+                right.innerHTML = `
+                    <button id="mb-ipad-messenger-btn" class="mb-ipad-icon-btn" type="button" aria-label="Messenger">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M12 2C6.48 2 2 6.14 2 11.26c0 2.91 1.45 5.51 3.72 7.21V22l3.4-1.87c.91.25 1.87.39 2.88.39 5.52 0 10-4.14 10-9.26S17.52 2 12 2zm1.06 12.46-2.55-2.72-4.97 2.72 5.47-5.8 2.61 2.72 4.91-2.72-5.47 5.8z"/>
+                        </svg>
+                    </button>
+                    <button id="mb-ipad-settings-btn" class="mb-ipad-icon-btn" type="button" aria-label="Settings">
+                        <svg width="20" height="20" viewBox="0 -960 960 960" fill="currentColor">
+                            <path d="m370-80-16-128q-13-5-24.5-12T307-235l-119 50L78-375l103-78q-1-7-1-13.5v-27q0-6.5 1-13.5L78-585l110-190 119 50q11-8 23-15t24-12l16-128h220l16 128q13 5 24.5 12t22.5 15l119-50 110 190-103 78q1 7 1 13.5v27q0 6.5-2 13.5l103 78-110 190-118-50q-11 8-23 15t24 12L590-80H370Zm112-260q58 0 99-41t41-99q0-58-41-99t-99-41q-59 0-99.5 41T342-480q0 58 40.5 99t99.5 41Z"/>
+                        </svg>
+                    </button>
+                `;
+                document.body.appendChild(right);
+                right.querySelector('#mb-ipad-messenger-btn').addEventListener('click', () => {
                     window.location.href = 'fb-messenger://threads';
                 });
-                topbar.querySelector('#mb-ipad-settings-btn').addEventListener('click', () => {
+                right.querySelector('#mb-ipad-settings-btn').addEventListener('click', () => {
                     if (window.FaceboostPage) {
                         window.FaceboostPage.postMessage(JSON.stringify({ call: 'openSettings' }));
                     } else {
@@ -441,13 +693,103 @@
             }
         };
 
+        // Gắn class vào 3 khu vực thật của div[role="banner"] (không dựa vào class mã hóa của Meta)
+        let bannerObserverInstalled = false;
+        const tagBannerZones = () => {
+            const banner = document.querySelector('div[role="banner"]');
+            if (!banner) return;
+
+            // Giữ banner luôn fixed, chống scripts.js ép về position: absolute
+            const forceFixed = (el) => {
+                if (el && el.style && el.style.position === 'absolute') {
+                    el.style.setProperty('position', 'fixed', 'important');
+                }
+            };
+            forceFixed(banner);
+            banner.querySelectorAll('.xixxii4').forEach(forceFixed);
+
+            if (!bannerObserverInstalled) {
+                bannerObserverInstalled = true;
+                new MutationObserver((muts) => {
+                    for (const m of muts) {
+                        if (m.type === 'attributes') forceFixed(m.target);
+                    }
+                }).observe(banner, { attributes: true, subtree: true, attributeFilter: ['style', 'class'] });
+            }
+
+            // 1) Khu vực dãy Tab ở giữa -> ẩn offscreen để click SPA
+            const navs = Array.from(banner.querySelectorAll('div[role="navigation"]'));
+            let centerNav = null;
+            let actionsZone = null;
+
+            for (const nav of navs) {
+                if (nav.querySelector('a[href="/"], a[href*="/watch"], a[href*="/reel"], a[href*="/marketplace"]')) {
+                    centerNav = nav;
+                } else if (nav.querySelector('[aria-label*="Menu"], [aria-label*="Thông báo"], [aria-label*="Notifications"], [aria-label*="Messenger"]')) {
+                    actionsZone = nav;
+                }
+            }
+            if (!actionsZone) {
+                const notif = findNotificationBtn() || findMenuBtn();
+                if (notif) {
+                    let cur = notif.parentElement;
+                    while (cur && cur !== banner && !cur.contains(centerNav) && !cur.querySelector('input[type="search"]')) {
+                        if (cur.parentElement === banner || cur.classList.contains('xixxii4')) break;
+                        cur = cur.parentElement;
+                    }
+                    if (cur && cur !== banner && !cur.contains(centerNav)) actionsZone = cur;
+                }
+            }
+
+            if (centerNav) centerNav.classList.add('mb-ipad-hidden-nav');
+            if (actionsZone) actionsZone.classList.add('mb-ipad-hidden-actions');
+
+            // 2) Khu vực Tìm kiếm thật -> đưa sang góc phải Top Bar (giữ nguyên gợi ý trực tiếp!)
+            const searchAnchor = banner.querySelector('input[type="search"], input[role="combobox"]') ||
+                banner.querySelector('[aria-label*="Tìm kiếm trên Facebook"], [aria-label*="Search Facebook"]');
+            if (searchAnchor) {
+                let zone = searchAnchor;
+                while (zone.parentElement && zone.parentElement !== banner) {
+                    const p = zone.parentElement;
+                    if ((centerNav && p.contains(centerNav)) || (actionsZone && p.contains(actionsZone))) break;
+                    zone = p;
+                }
+                if (zone && zone !== banner) {
+                    zone.classList.add('mb-ipad-search-zone');
+                }
+            }
+        };
+
+        // Đảm bảo danh sách gợi ý tìm kiếm khi đang gõ luôn nằm gọn ngay dưới ô search góc phải
+        const alignSearchDropdown = () => {
+            document.querySelectorAll('.mb-ipad-search-popover').forEach((el) => {
+                if (!el.querySelector('[role="listbox"], ul')) el.classList.remove('mb-ipad-search-popover');
+            });
+            const listboxes = document.querySelectorAll('[role="listbox"]');
+            for (const lb of listboxes) {
+                if (lb.closest('.mb-ipad-search-zone')) continue;
+                let box = lb;
+                while (box && box !== document.body) {
+                    const cs = getComputedStyle(box);
+                    if (cs.position === 'fixed') break;
+                    box = box.parentElement;
+                }
+                if (box && box !== document.body && !box.closest('div[role="main"]')) {
+                    const r = box.getBoundingClientRect();
+                    if (r.top < 80 && r.left < 120 && r.width > 180 && r.width < 520) {
+                        box.classList.add('mb-ipad-search-popover');
+                    }
+                }
+            }
+        };
+
         const updateTheme = () => {
             const bg = document.body ? getComputedStyle(document.body).backgroundColor : '';
             const m = bg.match(/\d+/g);
             let isDark = document.documentElement.classList.contains('__fb-dark-mode');
             let isAmoled = false;
             if (m && m.length >= 3) {
-                const lum = (0.299 * +m[0] + 0.587 * +m[1] + 0.114 * +m[2]);
+                const lum = 0.299 * +m[0] + 0.587 * +m[1] + 0.114 * +m[2];
                 if (lum < 128) isDark = true;
                 if (+m[0] <= 5 && +m[1] <= 5 && +m[2] <= 5) isAmoled = true;
             }
@@ -457,90 +799,110 @@
             document.documentElement.classList.toggle('mb-ipad-amoled', isAmoled);
         };
 
-        const updateActiveTabAndBadges = () => {
-            const path = window.location.pathname || '/';
+        const syncPopoversAndActive = () => {
+            const path = getPath();
+            const notifOpen = findNotificationBtn()?.getAttribute('aria-expanded') === 'true';
+            const menuOpen = findMenuBtn()?.getAttribute('aria-expanded') === 'true';
+
             document.querySelectorAll('#mb-ipad-bottombar .mb-ipad-tab').forEach((btn) => {
-                const tab = TABS.find((t) => t.key === btn.dataset.tab);
-                if (tab) btn.classList.toggle('active', tab.matchPath(path));
+                const key = btn.dataset.tab;
+                if (notifOpen) {
+                    btn.classList.toggle('active', key === 'notifications');
+                } else if (menuOpen) {
+                    btn.classList.toggle('active', key === 'menu');
+                } else {
+                    const tab = TABS.find((t) => t.key === key);
+                    if (tab) btn.classList.toggle('active', tab.matchPath(path));
+                }
             });
 
-            // Đồng bộ số chấm đỏ thông báo từ banner gốc của Facebook
-            const banner = document.querySelector('div[role="banner"]');
-            if (!banner) return;
-            const notifBadge = document.querySelector('[data-badge="notifications"]');
-            if (notifBadge) {
-                const notifBtn = Array.from(banner.querySelectorAll('[role="button"], a')).find((el) => {
-                    const lbl = (el.getAttribute('aria-label') || '').toLowerCase();
-                    return lbl.includes('notification') || lbl.includes('thông báo');
-                });
-                const lbl = notifBtn?.getAttribute('aria-label') || '';
-                const match = lbl.match(/(\d+\+?)/);
-                if (match && parseInt(match[1], 10) > 0) {
-                    notifBadge.textContent = match[1];
-                    notifBadge.classList.add('show');
-                } else {
-                    notifBadge.classList.remove('show');
+            // Làm đẹp popover Thông báo / Menu thành dạng thẻ nổi iPadOS
+            document.querySelectorAll('div[role="dialog"]').forEach((d) => {
+                const r = d.getBoundingClientRect();
+                if (r.width >= 260 && r.width <= 680 && r.top >= 40 && r.top <= 90) {
+                    d.classList.add('mb-ipad-popover-dialog');
                 }
+            });
+        };
+
+        const updateBadges = () => {
+            const notifBadge = document.querySelector('[data-badge="notifications"]');
+            if (!notifBadge) return;
+            const notifBtn = findNotificationBtn();
+            const lbl = notifBtn?.getAttribute('aria-label') || '';
+            const match = lbl.match(/(\d+\+?)/);
+            if (match && parseInt(match[1], 10) > 0) {
+                notifBadge.textContent = match[1];
+                notifBadge.classList.add('show');
+            } else {
+                notifBadge.classList.remove('show');
             }
         };
 
-        const updateTwoColumnHome = () => {
-            const home = isHomePath();
-            document.documentElement.classList.toggle('mb-ipad-home', home);
+        const updatePageLayout = () => {
+            const path = getPath();
+            const home = isHomePath(path);
+            const reels = isReelsPath(path);
+            const subtab = !home && !reels && isSubTabWithSidebar(path);
 
-            // Xóa đánh dấu cũ khi rời Trang chủ để Bạn bè / Marketplace / Nhóm hiện đủ menu con
-            if (!home) {
-                document.querySelectorAll('.mb-ipad-left-rail').forEach((el) => el.classList.remove('mb-ipad-left-rail'));
-                document.querySelectorAll('.mb-ipad-home-row').forEach((el) => el.classList.remove('mb-ipad-home-row'));
-                return;
-            }
+            document.documentElement.classList.toggle('mb-ipad-home', home);
+            document.documentElement.classList.toggle('mb-ipad-reels', reels);
+            document.documentElement.classList.toggle('mb-ipad-subtab', subtab);
+
+            // Xóa đánh dấu layout cũ khi đổi trang
+            document.querySelectorAll('.mb-ipad-home-left-rail').forEach((el) => el.classList.remove('mb-ipad-home-left-rail'));
+            document.querySelectorAll('.mb-ipad-home-row').forEach((el) => el.classList.remove('mb-ipad-home-row'));
+            document.querySelectorAll('.mb-ipad-sub-sidebar').forEach((el) => el.classList.remove('mb-ipad-sub-sidebar'));
 
             const main = document.querySelector('div[role="main"]');
             if (!main) return;
 
-            // Ẩn an toàn cột điều hướng bên trái (chỉ khi không chứa main)
             const navs = Array.from(document.querySelectorAll('div[role="navigation"]'));
             for (const nav of navs) {
                 if (nav.closest('div[role="banner"], div[role="main"], div[role="complementary"], div[role="dialog"]')) continue;
                 const rect = nav.getBoundingClientRect();
-                if (rect.width === 0 || rect.height < 200 || rect.left > 140) continue;
+                if (rect.width === 0 || rect.height < 180 || rect.left > 140) continue;
+
                 let col = nav;
                 while (col.parentElement && col.parentElement !== document.body && !col.parentElement.contains(main)) {
                     col = col.parentElement;
                 }
                 if (col.parentElement && col.parentElement.contains(main) && col !== main && !col.contains(main)) {
-                    col.classList.add('mb-ipad-left-rail');
-                    col.parentElement.classList.add('mb-ipad-home-row');
+                    if (home) {
+                        col.classList.add('mb-ipad-home-left-rail');
+                        col.parentElement.classList.add('mb-ipad-home-row');
+                    } else if (reels || subtab) {
+                        col.classList.add('mb-ipad-sub-sidebar');
+                    }
                 }
             }
 
-            // Căn giữa hàng chứa 2 cột (News Feed + Cột phải)
-            const comp = document.querySelector('div[role="complementary"]');
-            if (comp && !main.contains(comp) && !comp.contains(main)) {
-                let row = main.parentElement;
-                while (row && row !== document.body && !row.contains(comp)) {
-                    row = row.parentElement;
-                }
-                if (row && row !== document.body) {
-                    row.classList.add('mb-ipad-home-row');
+            if (home) {
+                const comp = document.querySelector('div[role="complementary"]');
+                if (comp && !main.contains(comp) && !comp.contains(main)) {
+                    let row = main.parentElement;
+                    while (row && row !== document.body && !row.contains(comp)) {
+                        row = row.parentElement;
+                    }
+                    if (row && row !== document.body) row.classList.add('mb-ipad-home-row');
                 }
             }
         };
 
-        const isFullscreenMediaDialog = () => {
-            if (document.fullscreenElement) return true;
-            if (isMediaOverlayPath()) return true;
+        const checkFullscreenMedia = () => {
+            if (document.fullscreenElement || isTrueMediaPath()) return true;
             const dialogs = document.querySelectorAll('div[role="dialog"]');
             for (const d of dialogs) {
+                if (d.classList.contains('mb-ipad-popover-dialog')) continue;
                 const r = d.getBoundingClientRect();
-                if (r.width >= window.innerWidth * 0.92 && r.height >= window.innerHeight * 0.88) {
+                if (r.width >= window.innerWidth * 0.94 && r.height >= window.innerHeight * 0.90) {
                     return true;
                 }
             }
             return false;
         };
 
-        const isKeyboardVisible = () => {
+        const checkKeyboard = () => {
             const ae = document.activeElement;
             const typing = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable);
             if (!typing) return false;
@@ -548,58 +910,114 @@
             return false;
         };
 
-        const sync = () => {
+        // Chạy mượt: không làm nghẽn khi đang vuốt cuộn trang
+        let isScrolling = false;
+        let scrollEndTimer = null;
+        let layoutTimer = null;
+        let lastPath = '';
+
+        const runFullSync = () => {
             document.documentElement.classList.add('mb-ipad-desktop');
             ensureStyle();
-            ensureBars();
+            ensureChrome();
+            tagBannerZones();
             updateTheme();
-            document.documentElement.classList.toggle('mb-ipad-media', isFullscreenMediaDialog());
-            document.documentElement.classList.toggle('mb-ipad-kb', isKeyboardVisible());
-            updateActiveTabAndBadges();
-            updateTwoColumnHome();
+            document.documentElement.classList.toggle('mb-ipad-media', checkFullscreenMedia());
+            document.documentElement.classList.toggle('mb-ipad-kb', checkKeyboard());
+            syncPopoversAndActive();
+            updatePageLayout();
+            alignSearchDropdown();
         };
 
-        let scheduled = false;
-        const scheduleSync = () => {
-            if (scheduled) return;
-            scheduled = true;
-            requestAnimationFrame(() => {
-                scheduled = false;
-                try { sync(); } catch (e) {}
-            });
+        const scheduleLayoutSync = (delayMs = 160) => {
+            if (isScrolling) return;
+            clearTimeout(layoutTimer);
+            layoutTimer = setTimeout(() => {
+                try { runFullSync(); } catch (e) {}
+            }, delayMs);
         };
+
+        const onRouteChange = () => {
+            const p = getPath();
+            if (p !== lastPath) {
+                lastPath = p;
+                syncPopoversAndActive();
+                // Chạy 2 nhịp: ngay lập tức và sau khi React dựng xong cột mới
+                scheduleLayoutSync(60);
+                setTimeout(() => { try { runFullSync(); } catch (e) {} }, 450);
+            }
+        };
+
+        window.addEventListener('scroll', () => {
+            isScrolling = true;
+            clearTimeout(scrollEndTimer);
+            scrollEndTimer = setTimeout(() => { isScrolling = false; }, 180);
+        }, { passive: true });
 
         const wrapHistory = (fn) => function(...args) {
             const res = fn.apply(this, args);
-            scheduleSync();
+            onRouteChange();
             return res;
         };
         history.pushState = wrapHistory(history.pushState);
         history.replaceState = wrapHistory(history.replaceState);
-        window.addEventListener('popstate', scheduleSync);
-        window.addEventListener('resize', scheduleSync);
-        window.addEventListener('orientationchange', scheduleSync);
-        window.addEventListener('fullscreenchange', scheduleSync);
-        window.addEventListener('focusin', scheduleSync, true);
-        window.addEventListener('focusout', scheduleSync, true);
+        window.addEventListener('popstate', onRouteChange);
+        window.addEventListener('resize', () => scheduleLayoutSync(100));
+        window.addEventListener('orientationchange', () => scheduleLayoutSync(150));
+        window.addEventListener('fullscreenchange', () => scheduleLayoutSync(40));
+        window.addEventListener('focusin', () => {
+            document.documentElement.classList.toggle('mb-ipad-kb', checkKeyboard());
+            setTimeout(alignSearchDropdown, 80);
+        }, true);
+        window.addEventListener('focusout', () => {
+            setTimeout(() => {
+                document.documentElement.classList.toggle('mb-ipad-kb', checkKeyboard());
+                alignSearchDropdown();
+            }, 120);
+        }, true);
         if (window.visualViewport) {
-            window.visualViewport.addEventListener('resize', scheduleSync);
+            window.visualViewport.addEventListener('resize', () => {
+                document.documentElement.classList.toggle('mb-ipad-kb', checkKeyboard());
+            });
         }
+        document.addEventListener('click', () => {
+            setTimeout(syncPopoversAndActive, 90);
+        }, true);
 
-        if (document.body) {
-            sync();
-            new MutationObserver(scheduleSync).observe(document.body, { childList: true, subtree: true });
-        } else {
-            document.addEventListener('DOMContentLoaded', () => {
-                sync();
-                new MutationObserver(scheduleSync).observe(document.body, { childList: true, subtree: true });
-            }, { once: true });
-        }
+        const start = () => {
+            lastPath = getPath();
+            runFullSync();
+            updateBadges();
+
+            // Observer nhẹ: chỉ kích hoạt khi có thay đổi lớn và không chạy lúc đang vuốt
+            new MutationObserver(() => {
+                if (isScrolling) return;
+                if (getPath() !== lastPath) {
+                    onRouteChange();
+                    return;
+                }
+                if (document.activeElement && document.activeElement.type === 'search') {
+                    alignSearchDropdown();
+                }
+                scheduleLayoutSync(280);
+            }).observe(document.body, { childList: true, subtree: true });
+
+            // Cập nhật chấm đỏ thông báo nhẹ nhàng mỗi 2.5 giây
+            setInterval(() => {
+                if (!isScrolling) {
+                    try { updateBadges(); } catch (e) {}
+                }
+            }, 2500);
+        };
+
+        ensureStyle();
+        if (document.body) start();
+        else document.addEventListener('DOMContentLoaded', start, { once: true });
         return;
     }
 
     // =========================================================================
-    // MOBILE WEB (Giữ nguyên code gốc cho điện thoại, không đụng layout)
+    // MOBILE WEB (Giữ nguyên code gốc cho điện thoại)
     // =========================================================================
     const isPhotoViewer = () => window.location.pathname.includes('/photo.php');
 
