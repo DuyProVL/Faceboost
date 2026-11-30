@@ -1,7 +1,5 @@
 name: Build APK
 
-# Every push to main builds a signed release APK and publishes it as a
-# GitHub release (v1.2.<n>, see the Version step).
 on:
   push:
     branches: [main]
@@ -28,9 +26,8 @@ jobs:
           java-version: '17'
           cache: gradle
 
-      # 1.2.<n>: n counts from the first 1.2 build (run 31 was the 1.2.0 release).
       - name: Version
-        run: echo "VERSION=1.2.$(( ${{ github.run_number }} - 31 ))" >> "$GITHUB_ENV"
+        run: echo "VERSION=1.2.0-ipad.${{ github.run_number }}" >> "$GITHUB_ENV"
 
       - name: Build release APK
         run: |
@@ -39,21 +36,38 @@ jobs:
 
       - name: Sign APK
         run: |
-          echo "${{ secrets.KEYSTORE_FILE }}" | base64 --decode > "$RUNNER_TEMP/keystore.jks"
+          APK_IN="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$APK_IN" ]; then
+            APK_IN=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          fi
+          keytool -genkeypair -v \
+            -keystore "$RUNNER_TEMP/keystore.jks" \
+            -alias faceboost \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass faceboost123 \
+            -keypass faceboost123 \
+            -dname "CN=Faceboost iPad, OU=Mod, O=Custom, L=VN, S=HN, C=VN"
           APKSIGNER=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -n 1)apksigner
           "$APKSIGNER" sign \
             --ks "$RUNNER_TEMP/keystore.jks" \
-            --ks-key-alias "${{ secrets.KEY_ALIAS }}" \
-            --ks-pass pass:${{ secrets.KEYSTORE_PASSWORD }} \
-            --key-pass pass:${{ secrets.KEY_PASSWORD }} \
-            --out Faceboost-$VERSION.apk \
-            app/build/outputs/apk/release/app-release.apk
+            --ks-key-alias faceboost \
+            --ks-pass pass:faceboost123 \
+            --key-pass pass:faceboost123 \
+            --out Faceboost-iPad-$VERSION.apk \
+            "$APK_IN"
           rm -f "$RUNNER_TEMP/keystore.jks"
 
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Faceboost-iPad-APK
+          path: Faceboost-iPad-*.apk
+
       - name: Publish release
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v$VERSION Faceboost-$VERSION.apk \
-            --title "Faceboost v$VERSION" \
+          gh release create "v$VERSION" Faceboost-iPad-$VERSION.apk \
+            --title "Faceboost iPad v$VERSION" \
             --generate-notes --target "${{ github.sha }}"
